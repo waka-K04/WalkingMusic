@@ -14,23 +14,25 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manip
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-#pad{display:block;position:relative;width:100%;height:min(56vh,520px);min-height:360px;border:0;padding:0;background:var(--track);color:var(--line);overflow:hidden;text-align:left;user-select:none;-webkit-user-select:none}
+/* 152pxは下の見出し行とスタートボタンの高さ。スクロールせずにスタートまで見えるようにする */
+#pad{display:block;position:relative;width:100%;height:calc(100vh - 152px);height:calc(100svh - 152px);min-height:220px;border:0;padding:0;background:var(--track);color:var(--line);overflow:hidden;text-align:left;user-select:none;-webkit-user-select:none}
 #pad:focus-visible{outline-offset:-6px;outline-color:var(--line)}
-#pad i{position:absolute;top:0;bottom:0;width:5px;background:var(--line);opacity:.85}
 #world{position:absolute;left:50%;bottom:92px;width:0;transition:transform .22s ease-out}
 #world svg{position:absolute;width:46px;height:104px;fill:var(--line)}
-.read{position:absolute;left:max(5vw,20px);top:16px}
-.read b{display:block;font:700 clamp(96px,27vw,168px)/.86 "Saira Condensed",Impact,sans-serif;font-variant-numeric:tabular-nums}
-.read span,.cnt span{font-size:15px;font-weight:700}
-.cnt{position:absolute;right:max(5vw,20px);top:22px;text-align:right}
-.cnt b{display:block;font:700 44px/1 "Saira Condensed",Impact,sans-serif}
+.read,.cnt{position:absolute;top:16px;font-size:15px;font-weight:700}
+.read{left:max(5vw,20px)}.cnt{right:max(5vw,20px);text-align:right}
+.read b,.cnt b{display:block;font:700 clamp(48px,min(17vw,24vh),140px)/.9 "Saira Condensed",Impact,sans-serif;font-variant-numeric:tabular-nums}
+#top{position:relative}
+#stat{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px max(5vw,20px) 12px;background:var(--track);color:var(--line);font-size:15px;font-weight:700;text-align:center;pointer-events:none}#stat:empty{display:none}
 </style>
+<div id="top">
 <button id="pad" type="button" aria-label="タップで一歩">
-<i style="left:27%"></i><i style="left:73%"></i>
 <span id="world"></span>
 <span class="read"><b id="bpm">110</b><span>BPM</span></span>
 <span class="cnt"><b id="cnt">0</b><span>歩</span></span>
 </button>
+<p id="stat" role="status"></p>
+</div>
 <style>
 main{max-width:760px;margin:auto;padding:20px max(5vw,16px) 48px}
 .head .opts{flex:none;flex-wrap:nowrap}#help p{margin:0 0 12px}#help h3{font-size:16px;margin:20px 0 4px}
@@ -38,9 +40,8 @@ main{max-width:760px;margin:auto;padding:20px max(5vw,16px) 48px}
 dialog{width:min(560px,100%);max-width:none;max-height:88dvh;margin:auto auto 0;padding:16px max(5vw,16px) calc(24px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);overflow-y:auto}
 dialog::backdrop{background:#0008}dialog h2{margin:0}
 @media (min-width:700px){dialog{margin:auto;border-radius:18px;padding:20px 24px 24px}}
-h1{font-size:20px;margin:0}h2{font-size:17px;margin:28px 0 8px}
+h1{font-size:clamp(16px,5vw,20px);margin:0;white-space:nowrap}h2{font-size:17px;margin:28px 0 8px}
 #go{width:100%;min-height:60px;border:0;border-radius:12px;background:var(--acc);color:var(--on);font-size:19px;font-weight:700}
-#stat{margin:10px 0 0;min-height:3.1em}#stat:empty{min-height:0;margin:0}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opts button,.b{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--soft);font-weight:700}
 .opts button[aria-pressed=true]{background:var(--track);color:#fff}
@@ -55,7 +56,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--track);margin:0}
 <main>
 <div class="head"><h1>歩くテンポBGM</h1><div class="opts"><button id="howto" type="button" aria-haspopup="dialog">説明</button><button id="open" type="button" aria-haspopup="dialog">設定</button></div></div>
 <button id="go" type="button">スタート</button>
-<p id="stat" role="status"></p>
 <h2>BGM</h2><div class="opts" id="styles"></div>
 <div id="own" hidden>
 <label for="file">スマホ内の曲を選ぶ</label><input id="file" type="file" accept="audio/*">
@@ -232,10 +232,11 @@ function fanSound(t=ac.currentTime){
 const SHOE='<svg viewBox="0 0 46 104"><path d="M23 2C9 2 3 16 4 32c1 13 6 20 5 32h27c0-12 6-20 6-33C42 14 36 2 23 2Z"/><path d="M9 71h27c1 18-2 31-13 31S8 89 9 71Z"/></svg>';
 function print(i){const d=document.createElement('span');d.innerHTML=SHOE;const s=d.firstChild;
   s.style.left=(i%2?14:-60)+'px';s.style.top=(-i*66-52)+'px';s.style.transform=i%2?'rotate(7deg)':'scaleX(-1) rotate(7deg)';
-  $('world').append(s);while($('world').children.length>9)$('world').firstChild.remove()}
+  $('world').append(s);while($('world').children.length>13)$('world').firstChild.remove()}
 let trail=0;
-const shift=()=>$('world').style.transform=`translateY(${(trail-3)*66}px)`;
-for(;trail<4;trail++)print(trail);trail=3;shift();
+// 最新の足跡を、数字に重ならない範囲でできるだけ上に置く
+const shift=()=>{const up=Math.max(1,Math.min(9,Math.floor(($('pad').clientHeight-254)/66)));$('world').style.transform=`translateY(${(trail-up)*66}px)`};
+for(let i=-10;i<=0;i++)print(i);shift();addEventListener('resize',shift);
 function step(){
   if(!on)return;
   const now=performance.now();lastStep=now;S.n++;foot^=1;
@@ -255,7 +256,7 @@ function step(){
 let perms,pst=null,seen=false,listening=false;
 const ready=(async()=>{try{perms=window.claude?.use?await window.claude.use('permissions'):null;pst=perms?await perms.state('motion'):null}catch(e){perms=null}})();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const NG='ここでは動きセンサーが使えません。スマホのSafariかChromeでこのページを開くと歩数を検出できます。今は上の赤い部分をタップして試せます。';
+const NG='ここでは動きセンサーが使えません。スマホのSafariかChromeでこのページを開くと歩数を検出できます。今は赤い部分をタップして試せます。';
 function onMotion(e){
   const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
   if(!seen){seen=true;if(on)say('歩きを検出中です。画面はつけたままにしてください。')}
