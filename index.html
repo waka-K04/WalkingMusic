@@ -24,20 +24,23 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manip
 .read span,.cnt span{font-size:15px;font-weight:700}
 .cnt{position:absolute;right:max(5vw,20px);top:22px;text-align:right}
 .cnt b{display:block;font:700 44px/1 "Saira Condensed",Impact,sans-serif}
-.hint{position:absolute;left:0;right:0;bottom:0;padding:10px 0 12px;background:var(--track);text-align:center;font-weight:700}
 </style>
 <button id="pad" type="button" aria-label="タップで一歩">
 <i style="left:27%"></i><i style="left:73%"></i>
 <span id="world"></span>
 <span class="read"><b id="bpm">110</b><span>BPM</span></span>
 <span class="cnt"><b id="cnt">0</b><span>歩</span></span>
-<span class="hint">ここをタップしても一歩になります</span>
 </button>
 <style>
 main{max-width:760px;margin:auto;padding:20px max(5vw,16px) 48px}
-h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:28px 0 8px}
+.head .opts{flex:none;flex-wrap:nowrap}#help p{margin:0 0 12px}#help h3{font-size:16px;margin:20px 0 4px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+dialog{width:min(560px,100%);max-width:none;max-height:88dvh;margin:auto auto 0;padding:16px max(5vw,16px) calc(24px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);overflow-y:auto}
+dialog::backdrop{background:#0008}dialog h2{margin:0}
+@media (min-width:700px){dialog{margin:auto;border-radius:18px;padding:20px 24px 24px}}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:28px 0 8px}
 #go{width:100%;min-height:60px;border:0;border-radius:12px;background:var(--acc);color:var(--on);font-size:19px;font-weight:700}
-#stat{margin:10px 0 0;min-height:3.1em}
+#stat{margin:10px 0 0;min-height:3.1em}#stat:empty{min-height:0;margin:0}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opts button,.b{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--soft);font-weight:700}
 .opts button[aria-pressed=true]{background:var(--track);color:#fff}
@@ -50,21 +53,32 @@ input[type=range]{width:100%;height:44px;accent-color:var(--track);margin:0}
 #file{width:100%;min-height:44px}#obpm{width:6em;min-height:44px;padding:6px 10px;border:2px solid var(--ink);border-radius:8px;background:var(--bg)}
 </style>
 <main>
-<h1>歩くテンポBGM</h1>
+<div class="head"><h1>歩くテンポBGM</h1><div class="opts"><button id="howto" type="button" aria-haspopup="dialog">説明</button><button id="open" type="button" aria-haspopup="dialog">設定</button></div></div>
 <button id="go" type="button">スタート</button>
-<p id="stat" role="status">スタートを押して、スマホを手かポケットに入れて歩いてください。</p>
+<p id="stat" role="status"></p>
 <h2>BGM</h2><div class="opts" id="styles"></div>
 <div id="own" hidden>
 <label for="file">スマホ内の曲を選ぶ</label><input id="file" type="file" accept="audio/*">
 <p><label for="obpm">元の曲のBPM</label> <input id="obpm" type="number" inputmode="numeric" min="40" max="240" value="120"> <button class="b" id="tap" type="button">拍に合わせてタップ</button></p>
 <p>曲の高さは保ったまま、再生速度だけが変わります。</p></div>
 <h2>一歩の効果音</h2><div class="opts" id="sfx"></div>
-<h2>調整</h2><div id="sl"></div>
+<h2>100歩ごとの効果音</h2><div class="opts" id="fan"></div>
+</main>
+<dialog id="set" aria-labelledby="set-t">
+<div class="head"><h2 id="set-t">調整</h2><button class="b" id="close" type="button">閉じる</button></div>
+<div id="sl"></div>
 <label class="ck"><input type="checkbox" id="quiet" checked>立ち止まったらBGMを静かにする</label>
-<label class="ck"><input type="checkbox" id="fan" checked>100歩ごとにファンファーレ</label>
 <label class="ck"><input type="checkbox" id="auto">自動で歩く（音の確認用）</label>
 <button class="b" id="reset" type="button">歩数を0に戻す</button>
-</main>
+</dialog>
+<dialog id="help" aria-labelledby="help-t">
+<div class="head"><h2 id="help-t">説明</h2><button class="b" id="help-close" type="button">閉じる</button></div>
+<h3>使い方</h3>
+<p>スタートを押して、スマホを手かポケットに入れて歩いてください。</p>
+<p>このバージョンはデモ用のため、画面上の赤い部分をタップしても一歩になります。</p>
+<h3>注意事項</h3>
+<p>スマホの消音モードがオンだと音が鳴りません。オフにしてから使ってください。</p>
+</dialog>
 <script>
 /* 一歩の検出。加速度の大きさから重力と細かい揺れを除き、しきい値を超えた瞬間を一歩とする */
 function makeDetector(){
@@ -101,10 +115,12 @@ function makeTempo(){
 const $=i=>document.getElementById(i),KEY='stepbeat1';
 const STY=[['walk','さんぽ'],['chip','ピコピコ'],['house','ハウス'],['own','自分の曲']];
 const SFX=[['mokkin','木琴'],['pico','ピコッ'],['drop','しずく'],['gravel','砂利'],['bell','カウベル'],['off','なし']];
+const FAN=[['fanfare','ファンファーレ'],['kira','キラキラ'],['chime','チャイム'],['cheer','歓声'],['off','なし']];
 const SL=[['sens','センサー感度',1,10,5,v=>v],['fol','追従の速さ',1,10,6,v=>v],['vb','BGM音量',0,100,70,v=>v+'%'],['vs','効果音の音量',0,100,80,v=>v+'%'],['pace','自動歩行の速さ',60,180,112,v=>v+'歩/分']];
-const S={style:'walk',sfx:'mokkin',quiet:true,fan:true,n:0,obpm:120};
+const S={style:'walk',sfx:'mokkin',quiet:true,fan:'fanfare',n:0,obpm:120};
 SL.forEach(s=>S[s[0]]=s[4]);
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+if(typeof S.fan==='boolean')S.fan=S.fan?'fanfare':'off'; // 以前のチェックボックスの設定を引き継ぐ
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 let lastTap=-1e9,ac,master,bgm,drum,fx,noise,el,hasSong=false,on=false,bpm=110,target=110,idx=0,nextT=0,lastStep=-1e9,foot=0,moving=false;
@@ -141,12 +157,12 @@ function hiss(out,t,d,v,type,f){
 }
 const kick=(t,v)=>tone(drum,'sine',150,t,.28,v,45),snare=(t,v)=>{hiss(drum,t,.16,v,'highpass',1500);tone(drum,'triangle',190,t,.1,v*.6)},hat=(t,v)=>hiss(drum,t,.045,v,'highpass',7500);
 const CH={walk:[[57,60,64,67],[50,57,60,65],[55,59,62,66],[48,55,59,64]],chip:[[60,64,67,72],[57,60,64,69],[53,57,60,65],[55,59,62,67]],house:[[57,60,64,69],[53,57,60,64],[60,64,67,71],[55,59,62,66]]};
-const chord=()=>(CH[S.style]||CH.walk)[(idx>>4)%4];
+const chord=i=>(CH[S.style]||CH.walk)[(i>>4)%4];
+const swing=i=>S.style==='walk'&&i%2?15/bpm*.28:0; // さんぽは裏の16分を少し後ろへずらす
 const low=m=>{while(m>47)m-=12;return m};
 function play16(i,t){
   const k=i%16,c=CH[S.style][(i>>4)%4],q=15/bpm,L=low(c[0]);
   if(S.style==='walk'){
-    if(k%2)t+=q*.28;
     if(k===0||k===10)c.forEach((m,j)=>tone(bgm,'triangle',hz(m+12),t+j*.012,q*(k?5:9),.11,0,1800));
     if([0,6,8,14].includes(k))tone(bgm,'sine',hz(L),t,q*2.2,.42);
     const mel=[,,,,2,,3,,,,1,,2,,,0][k];if(mel!==undefined&&(i>>4)%2)tone(bgm,'sine',hz(c[mel]+24),t,q*3,.12);
@@ -173,18 +189,43 @@ function pump(){
     return;
   }
   if(nextT<now-.2)nextT=now+.05;
-  while(nextT<now+.12){play16(idx,Math.max(nextT,now));nextT+=15/bpm;idx++}
+  while(nextT<now+.12){
+    const t=Math.max(nextT,now)+swing(idx);play16(idx,t);
+    const hit=!!pend&&!tooNear(idx,t,pend.at);grid.push({i:idx,t,hit});if(grid.length>8)grid.shift();
+    if(hit){stepSound(t,idx,pend);pend=null}
+    nextT+=15/bpm;idx++;
+  }
 }
+/* 効果音のクオンタイズ。次に鳴る16分音符に重ねる。予約済みの音になければ、pumpが次の16分を予約するときに一緒に鳴らす */
+let grid=[],pend=null;
+const GRACE=.015; // これ以内の遅れは同時に聞こえるので待たずに鳴らす
+// 裏の16分がすぐ来るときは、その次の表まで待つ。足が少し早いだけで拍から外れるのを防ぐ
+const tooNear=(i,t,at)=>i%2===1&&t-at<7.5/bpm;
+function quantize(s){
+  const now=ac.currentTime,g=grid.find(g=>g.t>=now-GRACE&&!tooNear(g.i,g.t,now));
+  if(!g)pend={...s,at:now};
+  else if(!g.hit){g.hit=true;stepSound(Math.max(g.t,now),g.i,s)}
+}
+const clearGrid=()=>{grid=[];pend=null};
 setInterval(pump,25);
-function stepSound(){
-  const t=ac.currentTime,k=S.sfx;let out=fx;
+const who=()=>({n:S.n,foot});
+function stepSound(t=ac.currentTime,i16=idx,{n,foot}=who()){
+  const k=S.sfx;let out=fx;
   if(ac.createStereoPanner){out=ac.createStereoPanner();out.pan.value=foot?.35:-.35;out.connect(fx);setTimeout(()=>out.disconnect(),1500)}
-  if(k==='mokkin'){const c=chord(),f=hz(c[S.n%4]+24);tone(out,'sine',f,t,.4,.5);tone(out,'sine',f*3.93,t,.09,.2)}
+  if(k==='mokkin'){const c=chord(i16),f=hz(c[n%4]+24);tone(out,'sine',f,t,.4,.5);tone(out,'sine',f*3.93,t,.09,.2)}
   else if(k==='pico'){tone(out,'square',foot?880:660,t,.06,.16);tone(out,'square',foot?1320:990,t+.05,.1,.16)}
   else if(k==='drop')tone(out,'sine',foot?520:430,t,.16,.6,foot?1500:1250);
   else if(k==='gravel'){hiss(out,t,.09,.7,'bandpass',900);hiss(out,t+.05,.12,.4,'bandpass',2600)}
   else if(k==='bell'){tone(out,'square',foot?587:540,t,.2,.16,0,3000);tone(out,'square',foot?845:800,t,.2,.16,0,3000)}
-  if(S.fan&&S.n%100===0)[72,76,79,84].forEach((m,i)=>tone(fx,'square',hz(m),t+.1+i*.09,i===3?.5:.12,.14,0,4000));
+  if(n&&n%100===0)fanSound(t);
+}
+/* 100歩ごとの音。音の並びも16分音符に合わせる */
+function fanSound(t=ac.currentTime){
+  const k=S.fan,q=15/bpm;
+  if(k==='fanfare')[72,76,79,84].forEach((m,i)=>tone(fx,'square',hz(m),t+i*q,i===3?.6:q,.14,0,4000));
+  else if(k==='kira')[84,88,91,96,100,103].forEach((m,i)=>tone(fx,'sine',hz(m),t+i*q,.5,.22));
+  else if(k==='chime')[76,72,74,67].forEach((m,i)=>{tone(fx,'sine',hz(m),t+i*q*2,1.1,.3);tone(fx,'sine',hz(m)*2.76,t+i*q*2,.4,.08)});
+  else if(k==='cheer'){for(let i=0;i<8;i++)hiss(fx,t+i*q,.35,.3,'bandpass',900+i%3*500);[72,76,79].forEach(m=>tone(fx,'triangle',hz(m),t,.8,.16,hz(m+5)))}
 }
 
 /* ---- 一歩 ---- */
@@ -200,9 +241,11 @@ function step(){
   const now=performance.now();lastStep=now;S.n++;foot^=1;
   if(!moving){moving=true;vols()}
   const b=tempo(now);if(b)target=b;
-  stepSound();
-  if(S.style!=='own'){ // 拍の位置も足に少しずつ寄せる
-    const beat=60/bpm,q=nextT+((4-idx%4)%4)*beat/4,p=(ac.currentTime-q)/beat,e=p-Math.round(p);
+  if(S.style==='own')stepSound(); // 自分の曲は拍の位置がわからないのですぐ鳴らす
+  else{
+    quantize(who());
+    // 拍の位置も足に少しずつ寄せる。足が拍の少し手前に来るようにして、歩調が多少揺れても効果音が同じ拍に乗るようにする
+    const beat=60/bpm,lead=beat/8,q=nextT+((4-idx%4)%4)*beat/4,p=(ac.currentTime+lead-q)/beat,e=p-Math.round(p);
     nextT=Math.max(ac.currentTime+.005,nextT+e*beat*.22);
   }
   trail++;print(trail);shift();$('cnt').textContent=S.n;if(S.n%10===0)save();
@@ -235,7 +278,7 @@ async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catc
 document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden){ac.resume();awake()}});
 
 function start(){
-  init();on=true;nextT=ac.currentTime+.08;idx=0;moving=true;lastStep=performance.now();vols();
+  init();on=true;nextT=ac.currentTime+.08;idx=0;clearGrid();moving=true;lastStep=performance.now();vols();
   song();$('go').textContent='ストップ';awake();sensor();walk();
 }
 function stop(){on=false;el.pause();$('go').textContent='スタート';say('停止中です。');save();try{lock?.release()}catch(e){}}
@@ -254,12 +297,17 @@ function opts(id,list,key,cb){
   const mark=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
   $(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;S[key]=v;mark();save();cb()};mark();
 }
-opts('styles',STY,'style',()=>{$('own').hidden=S.style!=='own';if(ac)nextT=ac.currentTime+.05;song()});
-opts('sfx',SFX,'sfx',()=>{init();stepSound()});
+opts('styles',STY,'style',()=>{$('own').hidden=S.style!=='own';clearGrid();if(ac)nextT=ac.currentTime+.05;song()});
+opts('sfx',SFX,'sfx',()=>{init();stepSound(undefined,undefined,{n:1,foot})}); // 試聴では100歩の音を重ねない
+opts('fan',FAN,'fan',()=>{init();fanSound()});
 $('own').hidden=S.style!=='own';
 $('sl').innerHTML=SL.map(([k,l,a,b])=>`<div class="row"><label for="${k}">${l}</label><input type="range" id="${k}" min="${a}" max="${b}"><output id="o-${k}"></output></div>`).join('');
 SL.forEach(([k,,,,,f])=>{const i=$(k),show=()=>$('o-'+k).textContent=f(S[k]);i.value=S[k];show();i.oninput=()=>{S[k]=+i.value;show();vols();save()}});
-['quiet','fan'].forEach(k=>{$(k).checked=S[k];$(k).onchange=()=>{S[k]=$(k).checked;vols();save()}});
+$('quiet').checked=S.quiet;$('quiet').onchange=()=>{S.quiet=$('quiet').checked;vols();save()};
+[['set','open','close'],['help','howto','help-close']].forEach(([d,o,c])=>{const m=$(d);
+  $(o).onclick=()=>m.showModal();$(c).onclick=()=>m.close();
+  m.onclick=e=>{if(e.target!==m)return;const r=m.getBoundingClientRect(); // 枠の外を押したら閉じる
+    if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)m.close()}});
 $('reset').onclick=()=>{S.n=0;$('cnt').textContent=0;save()};
 $('cnt').textContent=S.n;
 let url;$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;init();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);el.src=url;hasSong=true;song()};
