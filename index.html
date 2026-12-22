@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>歩くテンポBGM</title>
+<meta name="claude:search" content="歩くテンポに合わせてBGMのBPMが変わるスマホ向けツール。加速度センサーかタップで一歩を検出し、一歩ごとに効果音を鳴らす。内蔵BGM3種と手持ちの曲に対応。陸上トラックに足跡が並ぶ赤い画面。A step-synced music player, cadence tracker and pedometer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--track:light-dark(#d2482c,#a83519);--line:#fff6ec;--bg:light-dark(#fff,#1d1412);--ink:light-dark(#26120c,#fbeee7);--soft:light-dark(#f7e3da,#38241e);--acc:light-dark(#1d3bd1,#9db0ff);--on:light-dark(#fff,#10163a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#pad{display:block;position:relative;width:100%;height:min(56vh,520px);min-height:360px;border:0;padding:0;background:var(--track);color:var(--line);overflow:hidden;text-align:left;user-select:none;-webkit-user-select:none}
+#pad:focus-visible{outline-offset:-6px;outline-color:var(--line)}
+#pad i{position:absolute;top:0;bottom:0;width:5px;background:var(--line);opacity:.85}
+#world{position:absolute;left:50%;bottom:92px;width:0;transition:transform .22s ease-out}
+#world svg{position:absolute;width:46px;height:104px;fill:var(--line)}
+.read{position:absolute;left:max(5vw,20px);top:16px}
+.read b{display:block;font:700 clamp(96px,27vw,168px)/.86 "Saira Condensed",Impact,sans-serif;font-variant-numeric:tabular-nums}
+.read span,.cnt span{font-size:15px;font-weight:700}
+.cnt{position:absolute;right:max(5vw,20px);top:22px;text-align:right}
+.cnt b{display:block;font:700 44px/1 "Saira Condensed",Impact,sans-serif}
+.hint{position:absolute;left:0;right:0;bottom:0;padding:10px 0 12px;background:var(--track);text-align:center;font-weight:700}
+</style>
+<button id="pad" type="button" aria-label="タップで一歩">
+<i style="left:27%"></i><i style="left:73%"></i>
+<span id="world"></span>
+<span class="read"><b id="bpm">110</b><span>BPM</span></span>
+<span class="cnt"><b id="cnt">0</b><span>歩</span></span>
+<span class="hint">ここをタップしても一歩になります</span>
+</button>
+<style>
+main{max-width:760px;margin:auto;padding:20px max(5vw,16px) 48px}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:28px 0 8px}
+#go{width:100%;min-height:60px;border:0;border-radius:12px;background:var(--acc);color:var(--on);font-size:19px;font-weight:700}
+#stat{margin:10px 0 0;min-height:3.1em}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button,.b{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--soft);font-weight:700}
+.opts button[aria-pressed=true]{background:var(--track);color:#fff}
+.row{display:grid;grid-template-columns:8.5em 1fr 4.5em;gap:12px;align-items:center;min-height:48px}
+.row output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--track);margin:0}
+.ck{display:flex;gap:12px;align-items:center;min-height:48px}.ck input{width:24px;height:24px;accent-color:var(--track);flex:none}
+#own{margin-top:12px;padding:14px;background:var(--soft);border-radius:12px}#own[hidden]{display:none}
+#own .b{background:var(--bg)}#own p{margin:8px 0}
+#file{width:100%;min-height:44px}#obpm{width:6em;min-height:44px;padding:6px 10px;border:2px solid var(--ink);border-radius:8px;background:var(--bg)}
+</style>
+<main>
+<h1>歩くテンポBGM</h1>
+<button id="go" type="button">スタート</button>
+<p id="stat" role="status">スタートを押して、スマホを手かポケットに入れて歩いてください。</p>
+<h2>BGM</h2><div class="opts" id="styles"></div>
+<div id="own" hidden>
+<label for="file">スマホ内の曲を選ぶ</label><input id="file" type="file" accept="audio/*">
+<p><label for="obpm">元の曲のBPM</label> <input id="obpm" type="number" inputmode="numeric" min="40" max="240" value="120"> <button class="b" id="tap" type="button">拍に合わせてタップ</button></p>
+<p>曲の高さは保ったまま、再生速度だけが変わります。</p></div>
+<h2>一歩の効果音</h2><div class="opts" id="sfx"></div>
+<h2>調整</h2><div id="sl"></div>
+<label class="ck"><input type="checkbox" id="quiet" checked>立ち止まったらBGMを静かにする</label>
+<label class="ck"><input type="checkbox" id="fan" checked>100歩ごとにファンファーレ</label>
+<label class="ck"><input type="checkbox" id="auto">自動で歩く（音の確認用）</label>
+<button class="b" id="reset" type="button">歩数を0に戻す</button>
+</main>
+<script>
+/* 一歩の検出。加速度の大きさから重力と細かい揺れを除き、しきい値を超えた瞬間を一歩とする */
+function makeDetector(){
+  let slow=null,lp=0,env=0,last=-1e9,prev=null,armed=true;
+  return (mag,t,sens)=>{ // mag: m/s², t: ms, sens: 1〜10
+    if(prev===null||t-prev>500){slow=mag;lp=0;env=0;armed=true;prev=t;return false}
+    const dt=Math.max(1,t-prev)/1000;prev=t;
+    slow+=(mag-slow)*(1-Math.exp(-dt/.5));
+    lp+=(mag-slow-lp)*(1-Math.exp(-dt/.045));
+    env=Math.max(lp,env*Math.exp(-dt/1.5));
+    const th=Math.max(2.6-.23*sens,env*.5);
+    if(lp<th*.3)armed=true;
+    if(armed&&lp>th&&t-last>280){armed=false;last=t;return true}
+    return false;
+  };
+}
+/* 直近の歩幅時間の中央値からテンポを出す。1歩抜けても半分にならない */
+function makeTempo(){
+  let last=null,a=[];
+  const med=()=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+  return t=>{
+    let d=last===null?null:t-last;last=t;
+    if(d===null)return null;
+    if(d>2500){a=[];return null}
+    if(a.length>2&&d>med()*1.7&&d<med()*2.4)d/=2;
+    if(d<250||d>1300)return null;
+    a.push(d);if(a.length>6)a.shift();
+    return a.length<2?null:Math.min(200,Math.max(50,60000/med()));
+  };
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='stepbeat1';
+const STY=[['walk','さんぽ'],['chip','ピコピコ'],['house','ハウス'],['own','自分の曲']];
+const SFX=[['mokkin','木琴'],['pico','ピコッ'],['drop','しずく'],['gravel','砂利'],['bell','カウベル'],['off','なし']];
+const SL=[['sens','センサー感度',1,10,5,v=>v],['fol','追従の速さ',1,10,6,v=>v],['vb','BGM音量',0,100,70,v=>v+'%'],['vs','効果音の音量',0,100,80,v=>v+'%'],['pace','自動歩行の速さ',60,180,112,v=>v+'歩/分']];
+const S={style:'walk',sfx:'mokkin',quiet:true,fan:true,n:0,obpm:120};
+SL.forEach(s=>S[s[0]]=s[4]);
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+let lastTap=-1e9,ac,master,bgm,drum,fx,noise,el,hasSong=false,on=false,bpm=110,target=110,idx=0,nextT=0,lastStep=-1e9,foot=0,moving=false;
+let det=makeDetector(),tempo=makeTempo();
+const say=t=>$('stat').textContent=t;
+
+/* ---- 音 ---- */
+function init(){
+  if(ac){ac.resume();return}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  ac=new(window.AudioContext||window.webkitAudioContext)();
+  master=ac.createDynamicsCompressor();master.connect(ac.destination);
+  bgm=ac.createGain();drum=ac.createGain();fx=ac.createGain();
+  bgm.connect(master);drum.connect(bgm);fx.connect(master);
+  noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+  const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  el=new Audio();el.loop=true;el.preservesPitch=el.webkitPreservesPitch=true;
+  ac.createMediaElementSource(el).connect(bgm);
+  vols();ac.resume();
+}
+function vols(){if(!ac)return;const t=ac.currentTime,q=S.quiet&&!moving;
+  bgm.gain.setTargetAtTime(S.vb/100*(q?.4:1),t,.25);drum.gain.setTargetAtTime(q?0:1,t,.2);fx.gain.setTargetAtTime(S.vs/100*1.2,t,.02)}
+const hz=m=>440*2**((m-69)/12);
+function env(g,t,v,d){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d)}
+function tone(out,type,f,t,d,v,f2,cut){
+  const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d*.6);
+  env(g,t,v,d);let n=o;if(cut){const l=ac.createBiquadFilter();l.type='lowpass';l.frequency.value=cut;o.connect(l);n=l}
+  n.connect(g);g.connect(out);o.start(t);o.stop(t+d+.03);
+}
+function hiss(out,t,d,v,type,f){
+  const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;b.type=type;b.frequency.value=f;
+  env(g,t,v,d);s.connect(b);b.connect(g);g.connect(out);s.start(t,Math.random()*.5);s.stop(t+d+.03);
+}
+const kick=(t,v)=>tone(drum,'sine',150,t,.28,v,45),snare=(t,v)=>{hiss(drum,t,.16,v,'highpass',1500);tone(drum,'triangle',190,t,.1,v*.6)},hat=(t,v)=>hiss(drum,t,.045,v,'highpass',7500);
+const CH={walk:[[57,60,64,67],[50,57,60,65],[55,59,62,66],[48,55,59,64]],chip:[[60,64,67,72],[57,60,64,69],[53,57,60,65],[55,59,62,67]],house:[[57,60,64,69],[53,57,60,64],[60,64,67,71],[55,59,62,66]]};
+const chord=()=>(CH[S.style]||CH.walk)[(idx>>4)%4];
+const low=m=>{while(m>47)m-=12;return m};
+function play16(i,t){
+  const k=i%16,c=CH[S.style][(i>>4)%4],q=15/bpm,L=low(c[0]);
+  if(S.style==='walk'){
+    if(k%2)t+=q*.28;
+    if(k===0||k===10)c.forEach((m,j)=>tone(bgm,'triangle',hz(m+12),t+j*.012,q*(k?5:9),.11,0,1800));
+    if([0,6,8,14].includes(k))tone(bgm,'sine',hz(L),t,q*2.2,.42);
+    const mel=[,,,,2,,3,,,,1,,2,,,0][k];if(mel!==undefined&&(i>>4)%2)tone(bgm,'sine',hz(c[mel]+24),t,q*3,.12);
+    if(k===0||k===7||k===8)kick(t,k===7?.35:.7);if(k===4||k===12)snare(t,.24);if(k%2===0)hat(t,k%4?.13:.07);
+  }else if(S.style==='chip'){
+    tone(bgm,'square',hz(c[[0,1,2,3,2,1][i%6]]+12),t,q*.9,.07);
+    if(k%4===0||k===6||k===14)tone(bgm,'triangle',hz(L+(k%8===4?7:0)),t,q*1.8,.4);
+    const mel=[3,,,2,,,3,,1,,2,,0,,,,][k];if(mel!==undefined)tone(bgm,'square',hz(c[mel]+24),t,q*1.6,.06);
+    if(k%8===0)kick(t,.6);if(k%8===4)snare(t,.2);if(k%2===0)hat(t,.08);
+  }else if(S.style==='house'){
+    if([2,5,8,11,14].includes(k))c.forEach(m=>tone(bgm,'sawtooth',hz(m+12),t,q*1.5,.05,0,2200));
+    if(k%4===2||k===15)tone(bgm,'sawtooth',hz(L),t,q*1.5,.3,0,420);
+    if(k%4===0)kick(t,.85);if(k%8===4)snare(t,.18);hat(t,k%4===2?.2:.05);
+  }
+}
+function pump(){
+  if(!on)return;const now=ac.currentTime;
+  if(moving&&performance.now()-lastStep>2500){moving=false;vols()}
+  const tau=6.2/S.fol**1.2;bpm+=(target-bpm)*(1-Math.exp(-.025/tau));
+  $('bpm').textContent=Math.round(bpm);
+  if(S.style==='own'){
+    if(hasSong){let r=bpm/S.obpm;while(r>1.42)r/=2;while(r<.707)r*=2;if(performance.now()-lastTap<2500)r=1; // 元のBPMを測る間は等速
+      if(Math.abs(el.playbackRate-r)>.004)el.playbackRate=r}
+    return;
+  }
+  if(nextT<now-.2)nextT=now+.05;
+  while(nextT<now+.12){play16(idx,Math.max(nextT,now));nextT+=15/bpm;idx++}
+}
+setInterval(pump,25);
+function stepSound(){
+  const t=ac.currentTime,k=S.sfx;let out=fx;
+  if(ac.createStereoPanner){out=ac.createStereoPanner();out.pan.value=foot?.35:-.35;out.connect(fx);setTimeout(()=>out.disconnect(),1500)}
+  if(k==='mokkin'){const c=chord(),f=hz(c[S.n%4]+24);tone(out,'sine',f,t,.4,.5);tone(out,'sine',f*3.93,t,.09,.2)}
+  else if(k==='pico'){tone(out,'square',foot?880:660,t,.06,.16);tone(out,'square',foot?1320:990,t+.05,.1,.16)}
+  else if(k==='drop')tone(out,'sine',foot?520:430,t,.16,.6,foot?1500:1250);
+  else if(k==='gravel'){hiss(out,t,.09,.7,'bandpass',900);hiss(out,t+.05,.12,.4,'bandpass',2600)}
+  else if(k==='bell'){tone(out,'square',foot?587:540,t,.2,.16,0,3000);tone(out,'square',foot?845:800,t,.2,.16,0,3000)}
+  if(S.fan&&S.n%100===0)[72,76,79,84].forEach((m,i)=>tone(fx,'square',hz(m),t+.1+i*.09,i===3?.5:.12,.14,0,4000));
+}
+
+/* ---- 一歩 ---- */
+const SHOE='<svg viewBox="0 0 46 104"><path d="M23 2C9 2 3 16 4 32c1 13 6 20 5 32h27c0-12 6-20 6-33C42 14 36 2 23 2Z"/><path d="M9 71h27c1 18-2 31-13 31S8 89 9 71Z"/></svg>';
+function print(i){const d=document.createElement('span');d.innerHTML=SHOE;const s=d.firstChild;
+  s.style.left=(i%2?14:-60)+'px';s.style.top=(-i*66-52)+'px';s.style.transform=i%2?'rotate(7deg)':'scaleX(-1) rotate(7deg)';
+  $('world').append(s);while($('world').children.length>9)$('world').firstChild.remove()}
+let trail=0;
+const shift=()=>$('world').style.transform=`translateY(${(trail-3)*66}px)`;
+for(;trail<4;trail++)print(trail);trail=3;shift();
+function step(){
+  if(!on)return;
+  const now=performance.now();lastStep=now;S.n++;foot^=1;
+  if(!moving){moving=true;vols()}
+  const b=tempo(now);if(b)target=b;
+  stepSound();
+  if(S.style!=='own'){ // 拍の位置も足に少しずつ寄せる
+    const beat=60/bpm,q=nextT+((4-idx%4)%4)*beat/4,p=(ac.currentTime-q)/beat,e=p-Math.round(p);
+    nextT=Math.max(ac.currentTime+.005,nextT+e*beat*.22);
+  }
+  trail++;print(trail);shift();$('cnt').textContent=S.n;if(S.n%10===0)save();
+}
+
+/* ---- センサー ---- */
+let perms,pst=null,seen=false,listening=false;
+const ready=(async()=>{try{perms=window.claude?.use?await window.claude.use('permissions'):null;pst=perms?await perms.state('motion'):null}catch(e){perms=null}})();
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const NG='ここでは動きセンサーが使えません。スマホのSafariかChromeでこのページを開くと歩数を検出できます。今は上の赤い部分をタップして試せます。';
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+  if(!seen){seen=true;if(on)say('歩きを検出中です。画面はつけたままにしてください。')}
+  if(on&&!$('auto').checked&&det(Math.hypot(a.x,a.y,a.z),performance.now(),S.sens))step();
+}
+async function sensor(){
+  if(seen){say('歩きを検出中です。画面はつけたままにしてください。');return}
+  say('センサーを確認しています…');
+  try{
+    if(pst===null)await Promise.race([ready,wait(1500)]);
+    if(pst==='unavailable'||typeof DeviceMotionEvent==='undefined')throw 0;
+    if(perms&&pst!=='granted'){await perms.request(['motion']);pst=await perms.state('motion')}
+    if(DeviceMotionEvent.requestPermission&&await DeviceMotionEvent.requestPermission()!=='granted'){say('動きセンサーが許可されませんでした。もう一度開いて許可するか、タップで試してください。');return}
+    if(!listening){listening=true;addEventListener('devicemotion',onMotion)}
+    await wait(1500);if(!seen)throw 0;
+  }catch(e){if(on&&!seen)say(NG)}
+}
+let lock;
+async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden){ac.resume();awake()}});
+
+function start(){
+  init();on=true;nextT=ac.currentTime+.08;idx=0;moving=true;lastStep=performance.now();vols();
+  song();$('go').textContent='ストップ';awake();sensor();walk();
+}
+function stop(){on=false;el.pause();$('go').textContent='スタート';say('停止中です。');save();try{lock?.release()}catch(e){}}
+function song(){if(!ac)return;if(on&&S.style==='own'&&hasSong)el.play().catch(()=>say('曲を再生できませんでした。別のファイルを試してください。'));else el.pause()}
+$('go').onclick=()=>on?stop():start();
+$('pad').addEventListener('pointerdown',e=>{if(e.button)return;if(on)step()});
+$('pad').addEventListener('click',e=>{if(!on)start();else if(e.detail===0)step()});
+
+/* 自動歩行 */
+let wt;function walk(){clearTimeout(wt);if(on&&$('auto').checked){step();wt=setTimeout(walk,60000/S.pace)}}
+$('auto').onchange=()=>{if($('auto').checked&&!on)start();else walk()};
+
+/* ---- 設定 ---- */
+function opts(id,list,key,cb){
+  $(id).innerHTML=list.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');
+  const mark=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
+  $(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;S[key]=v;mark();save();cb()};mark();
+}
+opts('styles',STY,'style',()=>{$('own').hidden=S.style!=='own';if(ac)nextT=ac.currentTime+.05;song()});
+opts('sfx',SFX,'sfx',()=>{init();stepSound()});
+$('own').hidden=S.style!=='own';
+$('sl').innerHTML=SL.map(([k,l,a,b])=>`<div class="row"><label for="${k}">${l}</label><input type="range" id="${k}" min="${a}" max="${b}"><output id="o-${k}"></output></div>`).join('');
+SL.forEach(([k,,,,,f])=>{const i=$(k),show=()=>$('o-'+k).textContent=f(S[k]);i.value=S[k];show();i.oninput=()=>{S[k]=+i.value;show();vols();save()}});
+['quiet','fan'].forEach(k=>{$(k).checked=S[k];$(k).onchange=()=>{S[k]=$(k).checked;vols();save()}});
+$('reset').onclick=()=>{S.n=0;$('cnt').textContent=0;save()};
+$('cnt').textContent=S.n;
+let url;$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;init();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);el.src=url;hasSong=true;song()};
+$('obpm').value=S.obpm;
+$('obpm').oninput=()=>{const v=+$('obpm').value;if(v>=40&&v<=240){S.obpm=v;save()}};
+let taps=[];$('tap').onclick=()=>{const t=performance.now();if(taps.length&&t-taps[taps.length-1]>2000)taps=[];
+  lastTap=t;taps.push(t);if(taps.length>12)taps.shift();
+  if(taps.length>3){const v=Math.round(60000*(taps.length-1)/(t-taps[0]));if(v>=40&&v<=240){S.obpm=v;$('obpm').value=v;save()}}};
+}
+</script>
+</body></html>
