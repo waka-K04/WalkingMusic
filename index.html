@@ -5,7 +5,7 @@
 <meta name="claude:search" content="歩くテンポに合わせてBGMのBPMが変わるスマホ向けツール。加速度センサーかタップで一歩を検出し、一歩ごとに効果音を鳴らす。内蔵BGM3種と手持ちの曲に対応。陸上トラックに足跡が並ぶ赤い画面。A step-synced music player, cadence tracker and pedometer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--track:light-dark(#d2482c,#a83519);--line:#fff6ec;--bg:light-dark(#fff,#1d1412);--ink:light-dark(#26120c,#fbeee7);--soft:light-dark(#f7e3da,#38241e);--acc:light-dark(#1d3bd1,#9db0ff);--on:light-dark(#fff,#10163a)}
+:root{color-scheme:light dark;--track:light-dark(#d2482c,#a83519);--line:#fff6ec;--bg:light-dark(#fff,#1d1412);--ink:light-dark(#26120c,#fbeee7);--soft:light-dark(#f7e3da,#38241e);--acc:light-dark(#1d3bd1,#9db0ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
@@ -41,7 +41,8 @@ dialog{width:min(560px,100%);max-width:none;max-height:88dvh;margin:auto auto 0;
 dialog::backdrop{background:#0008}dialog h2{margin:0}
 @media (min-width:700px){dialog{margin:auto;border-radius:18px;padding:20px 24px 24px}}
 h1{font-size:clamp(16px,5vw,20px);margin:0;white-space:nowrap}h2{font-size:17px;margin:28px 0 8px}
-#go{width:100%;min-height:60px;border:0;border-radius:12px;background:var(--acc);color:var(--on);font-size:19px;font-weight:700}
+#go{width:100%;min-height:60px;border:0;border-radius:12px;background:#ffc7ab;color:#7a1f0a;font-size:19px;font-weight:700}
+#go.on{background:var(--track);color:#fff}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opts button,.b{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--soft);font-weight:700}
 .opts button[aria-pressed=true]{background:var(--track);color:#fff}
@@ -280,9 +281,9 @@ document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden){ac.re
 
 function start(){
   init();on=true;nextT=ac.currentTime+.08;idx=0;clearGrid();moving=true;lastStep=performance.now();vols();
-  song();$('go').textContent='ストップ';awake();sensor();walk();
+  song();$('go').textContent='ストップ';$('go').classList.add('on');awake();sensor();walk();
 }
-function stop(){on=false;el.pause();$('go').textContent='スタート';say('停止中です。');save();try{lock?.release()}catch(e){}}
+function stop(){on=false;el.pause();$('go').textContent='スタート';$('go').classList.remove('on');say('停止中です。');save();try{lock?.release()}catch(e){}}
 function song(){if(!ac)return;if(on&&S.style==='own'&&hasSong)el.play().catch(()=>say('曲を再生できませんでした。別のファイルを試してください。'));else el.pause()}
 $('go').onclick=()=>on?stop():start();
 $('pad').addEventListener('pointerdown',e=>{if(e.button)return;if(on)step()});
